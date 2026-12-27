@@ -32,7 +32,7 @@ textarea{min-height:170px;resize:vertical}
 .foot{position:fixed;inset:auto 0 0;background:var(--bg);border-top:1px solid var(--line);padding:10px 16px calc(10px + env(safe-area-inset-bottom))}.foot div{max-width:648px;margin:auto}
 .item{border-top:1px solid var(--line);padding:14px 0}.item audio{width:100%;margin:8px 0}
 input[type=range]{padding:0;border:0;height:44px;accent-color:var(--hot)}
-details{border:1.5px solid var(--line);border-radius:12px;padding:0 14px;margin-top:20px}details[open]{padding-bottom:14px}summary{min-height:48px;display:flex;align-items:center;font-weight:700;cursor:pointer}details audio{width:100%;margin:8px 0}
+progress{width:100%;height:14px;margin:10px 0;accent-color:var(--hot)}details{border:1.5px solid var(--line);border-radius:12px;padding:0 14px;margin-top:20px}details[open]{padding-bottom:14px}summary{min-height:48px;display:flex;align-items:center;font-weight:700;cursor:pointer}details audio{width:100%;margin:8px 0}
 #msg{background:var(--soft);border-radius:12px;padding:12px;margin:12px 0;overflow-wrap:anywhere}[hidden]{display:none!important}
 #keybox{background:var(--soft);border-radius:16px;padding:16px;margin-bottom:16px}#keybox ol{padding-inline-start:20px;margin:8px 0}a{color:var(--link)}
 </style></head><body>
@@ -202,8 +202,8 @@ async function save(b,name){if(native){say(native.save(await toB64(b),name,b.typ
 async function share(b,name){if(native){native.share(await toB64(b),name,b.type);return}
  const f=new File([b],name,{type:b.type});try{await navigator.share({files:[f]})}catch(e){if(e.name!=='AbortError')say('Paylaşmaq alınmadı, “MP3 yüklə” düyməsini basın.')}}
 const xs=v=>(+v).toFixed(2).replace(/0$/,'')+'x';
-function add(p,name,text){let w,m,k=+$('sp').value;const f='ses-'+(name.replace(/ə/g,'e').replace(/Ə/g,'E').replace(/ı/g,'i').replace(/ +/g,'-').normalize('NFD').replace(/[^\w-]/g,'')||'yeni')+'-'+(++n),el=document.createElement('div');el.className='item';
- const t=document.createElement('strong');t.textContent=name;const s=document.createElement('div');s.className='mut';
+function add(p,name,text,quiet){let w,m,k=+$('sp').value;const f='ses-'+(name.replace(/ə/g,'e').replace(/Ə/g,'E').replace(/ı/g,'i').replace(/ +/g,'-').normalize('NFD').replace(/[^\w-]/g,'')||'yeni')+'-'+(++n),el=document.createElement('div');el.className='item';
+ const t=document.createElement('strong');t.textContent=/^Mənim/.test(name)?name:'Hazır səs: '+name;const s=document.createElement('div');s.className='mut';
  const a=document.createElement('audio');a.controls=true;a.onplay=()=>{document.querySelectorAll('audio').forEach(x=>x!==a&&x.pause());$('wave').classList.add('on')};a.onpause=a.onended=()=>$('wave').classList.remove('on');
  const l=document.createElement('label');l.className='mut';const lt=document.createElement('span'),g=document.createElement('input');g.type='range';g.min=.6;g.max=1.6;g.step=.05;g.value=k;l.append(lt,g);
  const make=()=>{const q=speed(p,k);w=wav(q);m=mp3(q);if(a.src)URL.revokeObjectURL(a.src);a.src=URL.createObjectURL(m);lt.textContent='Bu səsin sürəti: '+xs(k)+' (limit xərcləmir)';s.textContent=text.slice(0,90)+(text.length>90?'…':'')+' · '+Math.round(q.a.length/q.sr)+' saniyə'};
@@ -211,12 +211,12 @@ function add(p,name,text){let w,m,k=+$('sp').value;const f='ses-'+(name.replace(
  const r=document.createElement('div');r.className='row';const x=btn('MP3 yüklə',false,()=>save(m,f+'.mp3'));x.style.cssText='background:var(--hot);color:#fff';
  if(!/^Mənim/.test(name)){const c=btn('Mənim səsimlə',false,async()=>{c.disabled=true;try{await mine(p,name,text)}catch(e){say(e.message)}c.disabled=false;draw()});r.append(c)}
  r.append(x,btn('WAV yüklə',false,()=>save(w,f+'.wav')));if(native||navigator.canShare?.({files:[new File([m],'a.mp3',{type:'audio/mpeg'})]}))r.append(btn('Paylaş',false,()=>share(m,f+'.mp3')));
- el.append(t,s,a,l,r);$('oh').hidden=false;$('out').prepend(el);el.scrollIntoView({block:'center'});a.play().catch(()=>{})}
+ el.append(t,s,a,l,r);$('oh').hidden=false;$('out').prepend(el);if(!quiet){el.scrollIntoView({block:'center'});a.play().catch(()=>{})}}
 $('go').onclick=async()=>{const text=$('text').value.trim();if(!key()){$('keybox').hidden=false;$('keybox').scrollIntoView();return say('Əvvəl səs açarını yapışdırın.')}if(!text)return say('Əvvəl mətni yazın.');if(!voice)return say('Əvvəl “Daha çox səs yüklə” düyməsini basın və səs seçin.');
  say('');$('go').disabled=true;$('go').textContent='Səs hazırlanır…';$('wave').classList.add('on');
  const nm=voices.find(v=>v.id===voice)?.name||voice;
  try{let segs=manual(text);if(ai){$('go').textContent='AI mətni oxuyur…';const d=await direct(text);segs=d.segs;$('aiInfo').textContent='AI qərarı: '+d.kind+(segs.length>1?', '+segs.length+' hissə, hər biri öz tonunda.':'.')+(d.ai?'':' (sadə təhlil)');$('go').textContent='Səs hazırlanır…'}
-  const p=await make[prov](segs);if(!p.a.length)throw Error('Boş səs gəldi, yenidən yoxlayın.');add(p,nm,text);if(me&&auto)await mine(p,nm,text);$('wave').classList.remove('on')}
+  const p=await make[prov](segs);if(!p.a.length)throw Error('Boş səs gəldi, yenidən yoxlayın.');const my=me&&auto;add(p,nm,text,my);if(my){$('go').textContent='Sizin səsinizə çevrilir…';await mine(p,nm,text)}$('wave').classList.remove('on')}
  catch(e){$('wave').classList.remove('on');say(e instanceof TypeError?'Bağlantı alınmadı. İnterneti yoxlayın, Microsoft seçmisinizsə regiona da baxın.':e.message)}
  $('go').disabled=false;draw()};
 $('more').onclick=async()=>{if(!key()){$('keybox').hidden=false;$('keybox').scrollIntoView();return}$('more').disabled=true;$('more').textContent='Yüklənir…';
@@ -236,10 +236,11 @@ function engine(tell){return eng||=(async()=>{await new Promise((ok,no)=>{const 
  return{enc:async(d,T)=>(await enc.run({spec:X(d,1,513,T)})).emb.data,
   vc:async(d,T,a,b)=>{const z=new Float32Array(192*T);for(let i=0;i<z.length;i++)z[i]=.3*Math.sqrt(-2*Math.log(1-Math.random()))*Math.cos(6.283185*Math.random());return(await vc.run({spec:X(d,1,513,T),src:X(a.slice(),1,256),tgt:X(b.slice(),1,256),noise:X(z,1,192,T)})).audio.data}}})().catch(e=>{eng=null;throw e instanceof TypeError?Error('Səs modeli yüklənmədi. İnterneti yoxlayın.'):e})}
 let busy=false;
-async function mine(p,name,text){if(!me){$('mine').open=true;$('mine').scrollIntoView();mm('Əvvəl səsinizi yazıb “Səsimi öyrət” basın.');return}if(busy)throw Error('Bir səs artıq çevrilir, gözləyin.');busy=true;
- const tell=t=>{$('msg').hidden=false;$('msg').textContent=t};
- try{const e=await engine(tell);tell('Sizin səsinizə çevrilir: 0%');const o=await Clone.convert({x:Float32Array.from(p.a,v=>v/32768),sr:p.sr,runEnc:e.enc,runVc:e.vc,target:Float32Array.from(me.emb),targetF0:me.f0,onProgress:v=>tell('Sizin səsinizə çevrilir: '+Math.round(v*100)+'%. Ekranı söndürməyin.')});
-  say('');add({a:Int16Array.from(o,v=>Math.max(-1,Math.min(1,v))*32767),sr:22050},'Mənim səsim ('+name+')',text)}finally{busy=false}}
+async function mine(p,name,text){if(!me){$('mine').open=true;$('mine').scrollIntoView();mm('Əvvəl səsinizi yazıb “Səsimi öyrət” basın.');return}if(busy){document.querySelector('.prog')?.scrollIntoView({block:'center'});return}busy=true;
+ const card=document.createElement('div'),h=document.createElement('strong'),bar=document.createElement('progress'),d=document.createElement('div');card.className='item prog';card.setAttribute('role','status');h.textContent='Sizin səsiniz hazırlanır';bar.max=1;bar.value=0;d.className='mut';card.append(h,bar,d);$('oh').hidden=false;$('out').prepend(card);card.scrollIntoView({block:'center'});
+ const tell=t=>d.textContent=t,left=q=>q<50?'bir dəqiqədən az':'təxminən '+Math.round(q/60)+' dəqiqə';let t0=0;
+ try{const e=await engine(tell);tell('Başlayır…');t0=Date.now();const o=await Clone.convert({x:Float32Array.from(p.a,v=>v/32768),sr:p.sr,runEnc:e.enc,runVc:e.vc,target:Float32Array.from(me.emb),targetF0:me.f0,onProgress:v=>{bar.value=v;tell(Math.round(v*100)+'%'+(v>.02&&v<1?', qalıb: '+left((Date.now()-t0)/1e3*(1-v)/v):'')+'. Proqramdan çıxmayın.')}});
+  card.remove();add({a:Int16Array.from(o,v=>Math.max(-1,Math.min(1,v))*32767),sr:22050},'Mənim səsim ('+name+')',text)}catch(e){card.remove();throw e instanceof Error&&!e.code?e:Error('Səsinizə çevirmək alınmadı. Daha qısa mətnlə yoxlayın.')}finally{busy=false}}
 async function decode(blob){const C=new(self.AudioContext||self.webkitAudioContext)();try{const d=await C.decodeAudioData(await blob.arrayBuffer()),a=new Float32Array(d.length);for(let c=0;c<d.numberOfChannels;c++){const q=d.getChannelData(c);for(let i=0;i<a.length;i++)a[i]+=q[i]/d.numberOfChannels}return{x:a,sr:d.sampleRate}}finally{C.close()}}
 async function take(blob){try{const w=await decode(blob);if(w.x.length>w.sr*90)w.x=w.x.slice(0,w.sr*90);clip=null;$('a0').hidden=false;$('a0').src=URL.createObjectURL(blob);const q=Clone.quality(w.x,w.sr);
  if(q.speechSeconds<8)return mm('Danışıq cəmi '+Math.round(q.speechSeconds)+' saniyədir. Ən azı 10 saniyə, yaxşısı 20–40 saniyə oxuyun.');clip=w;
