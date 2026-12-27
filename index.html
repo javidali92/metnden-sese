@@ -121,13 +121,20 @@ function err(s,m){
  if(s>=500)return P[prov].n+' indi cavab vermir. Bir dəqiqədən sonra yenidən yoxlayın.';
  return'Alınmadı ('+s+'): '+m.slice(0,200)}
 async function req(url,h,body){const r=await fetch(url,{method:body===undefined?'GET':'POST',headers:h,body});
- if(!r.ok){const t=await r.text();let m=t;try{const j=JSON.parse(t);m=j.error?.message||j.detail?.message||j.detail?.status||t}catch{}const e=Error(err(r.status,String(m)));e.status=r.status;throw e}return r}
+ if(!r.ok){const t=await r.text();let m=t,det=[];try{const j=JSON.parse(t);det=j.error?.details||[];m=j.error?.message||j.detail?.message||j.detail?.status||t}catch{}const e=Error(err(r.status,String(m)));e.status=r.status;
+ if(r.status===429){const q=JSON.stringify(det);e.day=/PerDay/i.test(q);e.wait=parseFloat(det.find(d=>d.retryDelay)?.retryDelay)||0}throw e}return r}
 const call=async(path,body)=>(await req(API+path,{'x-goog-api-key':key(),...(body?{'content-type':'application/json'}:{})},body&&JSON.stringify(body))).json();
 const az=()=>{if(!region())throw Error('Microsoft üçün region da yazılmalıdır (“Açar” düyməsi).');return'https://'+region()+'.tts.speech.microsoft.com/cognitiveservices/'};
 const esc=t=>t.replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const make={
- async google(text){const j=await call('models/'+$('model').value+':generateContent',{contents:[{role:'user',parts:[{text,speechMetadata:{style:howTo()}}]}],generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{voice}}}});
-  const d=j.candidates?.[0]?.content?.parts?.map(p=>p.inlineData||p.inline_data).filter(Boolean)||[];if(!d.length)throw Error('Google səs qaytarmadı. Mətni bir az dəyişib yenidən yoxlayın.');
+ async google(text){const st=howTo(),vo=voice,ask=m=>call('models/'+m+':generateContent',{contents:[{role:'user',parts:[{text,speechMetadata:{style:st}}]}],generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{voice:vo}}}});
+  const names={'gemini-3.8-flash-tts':'Yüksək','gemini-3.8-flash-lite-tts':'Sürətli'},first=$('model').value,order=[first,...Object.keys(names).filter(m=>m!==first)];let j,used,short=0;
+  const round=async()=>{short=0;for(const m of order){try{j=await ask(m);used=m;return}catch(e){if(e.status!==429)throw e;if(!e.day&&e.wait&&e.wait<=65)short=Math.max(short,e.wait)}}};
+  await round();
+  if(!j&&short){for(let t=Math.ceil(short)+1;t>0;t--){$('go').textContent='Limit açılır: '+t+' saniyə…';await new Promise(f=>setTimeout(f,1000))}$('go').textContent='Səs hazırlanır…';await round()}
+  if(!j)throw Error('Google-un pulsuz limiti hər iki keyfiyyətdə bitib. Sabah yenilənir. İndi davam etmək üçün yuxarıda “Microsoft” seçin: ayda 500 min simvol pulsuzdur.');
+  if(used!==first)say('“'+names[first]+'” limiti bitib, səs “'+names[used]+'” keyfiyyətdə yaradıldı.');
+const d=j.candidates?.[0]?.content?.parts?.map(p=>p.inlineData||p.inline_data).filter(Boolean)||[];if(!d.length)throw Error('Google səs qaytarmadı. Mətni bir az dəyişib yenidən yoxlayın.');
   const ps=d.map(x=>pcm(b64(x.data),x.mimeType||x.mime_type)),a=new Int16Array(ps.reduce((q,p)=>q+p.a.length,0));let o=0;for(const p of ps){a.set(p.a,o);o+=p.a.length}return{a,sr:ps[0].sr}},
  async azure(text){const x=`<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="az-AZ"><voice name="${esc(voice)}"><lang xml:lang="az-AZ"><prosody pitch="${['-6%','-3%','+0%','+6%','+12%'][emo]}" volume="${['x-soft','soft','medium','loud','x-loud'][loud]}">${esc(text)}</prosody></lang></voice></speak>`;
   const r=await req(az()+'v1',{'Ocp-Apim-Subscription-Key':key(),'Content-Type':'application/ssml+xml','X-Microsoft-OutputFormat':'raw-24khz-16bit-mono-pcm'},x);return pcm(new Uint8Array(await r.arrayBuffer()),'rate=24000')}};
@@ -173,8 +180,8 @@ $('go').onclick=async()=>{const text=$('text').value.trim();if(!key()){$('keybox
  catch(e){$('wave').classList.remove('on');say(e instanceof TypeError?'Bağlantı alınmadı. İnterneti yoxlayın, Microsoft seçmisinizsə regiona da baxın.':e.message)}
  $('go').disabled=false;draw()};
 $('more').onclick=async()=>{if(!key()){$('keybox').hidden=false;$('keybox').scrollIntoView();return}$('more').disabled=true;$('more').textContent='Yüklənir…';
- const who=prov;try{const have=new Map(P[who].v.map(v=>[v.id,v]));
- await load[who](v=>{if(!v.id||have.has(v.id))return;have.set(v.id,{...v,name:String(v.name||v.id),g:String(v.g||'neutral').toLowerCase(),d:v.d.filter(Boolean).join(', ').slice(0,70)})});
+ const who=prov;try{const have=new Map(P[who].v.map(v=>[v.id,v])),base=new Set(who==='google'?[...mk(M),...mk(Q)].map(v=>v.name.toLowerCase()):[]);
+ await load[who](v=>{if(!v.id||have.has(v.id)||base.has(String(v.name||'').toLowerCase()))return;have.set(v.id,{...v,name:String(v.name||v.id),g:String(v.g||'neutral').toLowerCase(),d:v.d.filter(Boolean).join(', ').slice(0,70)})});
  const add=have.size-P[who].v.length;P[who].v=[...have.values()];if(who===prov){voices=P[who].v;if(!voice&&voices[0])voice=voices[0].id}say(add+' yeni səs əlavə olundu.')}catch(e){say(e instanceof TypeError?'Bağlantı alınmadı. İnterneti yoxlayın, Microsoft seçmisinizsə regiona da baxın.':e.message)}
  $('more').disabled=false;$('more').textContent='Daha çox səs yüklə';draw()};
 $('gear').onclick=()=>{$('keybox').hidden=!$('keybox').hidden;setup();if(!$('keybox').hidden)scrollTo(0,0)};
