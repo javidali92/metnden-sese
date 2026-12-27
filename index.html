@@ -32,6 +32,7 @@ textarea{min-height:170px;resize:vertical}
 .foot{position:fixed;inset:auto 0 0;background:var(--bg);border-top:1px solid var(--line);padding:10px 16px calc(10px + env(safe-area-inset-bottom))}.foot div{max-width:648px;margin:auto}
 .item{border-top:1px solid var(--line);padding:14px 0}.item audio{width:100%;margin:8px 0}
 input[type=range]{padding:0;border:0;height:44px;accent-color:var(--hot)}
+details{border:1.5px solid var(--line);border-radius:12px;padding:0 14px;margin-top:20px}details[open]{padding-bottom:14px}summary{min-height:48px;display:flex;align-items:center;font-weight:700;cursor:pointer}details audio{width:100%;margin:8px 0}
 #msg{background:var(--soft);border-radius:12px;padding:12px;margin:12px 0;overflow-wrap:anywhere}[hidden]{display:none!important}
 #keybox{background:var(--soft);border-radius:16px;padding:16px;margin-bottom:16px}#keybox ol{padding-inline-start:20px;margin:8px 0}a{color:var(--link)}
 </style></head><body>
@@ -56,6 +57,16 @@ input[type=range]{padding:0;border:0;height:44px;accent-color:var(--hot)}
 <h2>Səs <span class="mut" id="vc"></span></h2>
 <div class="row" id="sex"></div><input id="find" type="search" style="margin-top:8px" placeholder="Səs axtar" aria-label="Səs axtar">
 <div id="list"></div><button id="more" style="margin-top:10px">Daha çox səs yüklə</button>
+<details id="mine"><summary>Öz səsimi əlavə et</summary>
+<p class="mut">Google bunu yalnız ödənişli hesabda açır. Yalnız öz səsinizi əlavə edin: Google iki yazının eyni adama aid olduğunu yoxlayır. Səs modeli Google hesabınızda saxlanır, “Səsimi sil” ilə silinir.</p>
+<strong>1. Nümunə (10–30 saniyə)</strong>
+<p>Sakit yerdə, öz danışığınızla oxuyun:<br>“Salam, dostlar. Bu gün hava çox gözəldir, küçədə uşaqlar oynayır. Mən səhər tezdən qalxdım, çay içdim və işə getdim. Axşam ailəmlə birlikdə şam edəcəyik, sonra bir az söhbət edib gülərik.”</p>
+<div class="row" id="r0"></div><audio id="a0" controls hidden></audio>
+<strong>2. Razılıq cümləsi</strong>
+<select id="clang" aria-label="Razılıq dili" style="margin:8px 0"><option value="tr">Türkcə</option><option value="ru">Rusca</option><option value="en">İngiliscə</option></select>
+<p id="ctext"></p><div class="row" id="r1"></div><audio id="a1" controls hidden></audio>
+<div class="row" style="margin-top:14px"><button id="mk" class="go" style="width:auto;min-height:44px;font-size:16px">Səsimi yarat</button><button id="rmv">Səsimi sil</button></div>
+<div id="mmsg" class="mut" role="status" style="margin-top:10px;overflow-wrap:anywhere"></div></details>
 <h2 id="mh">Keyfiyyət</h2><select id="model" aria-label="Keyfiyyət"><option value="gemini-3.8-flash-tts">Yüksək</option><option value="gemini-3.8-flash-lite-tts">Sürətli</option></select>
 <div id="msg" role="status" hidden></div>
 <h2 id="oh" hidden>Hazır səslər</h2><div id="out"></div>
@@ -89,6 +100,8 @@ const P={
   link:'https://aistudio.google.com/apikey',steps:'səhifəsini açın, Google hesabı ilə girin.|“Create API key” düyməsini basın və açarı kopyalayın.',v:[...mk(M,'male'),...mk(Q,'female')],def:'Fenrir'},
  azure:{n:'Microsoft',info:'Əsl Azərbaycan səsləri: Babək və Banu. Tərz seçimi bu səslərə təsir etmir, emosiya və danışıq gücü ton və səs ucalığı ilə verilir.',
   link:'https://portal.azure.com',steps:'səhifəsində hesab açın.|“Speech” xidmətini pulsuz (F0) planla yaradın.|“Keys and Endpoint” bölməsindən açarı və regionu kopyalayın.',v:[{id:'az-AZ-BabekNeural',name:'Babək',g:'male',d:'Azərbaycan'},{id:'az-AZ-BanuNeural',name:'Banu',g:'female',d:'Azərbaycan'}],def:'az-AZ-BabekNeural'}};
+let own=[];try{own=JSON.parse(store.get('own','[]'))}catch{}
+P.google.v.unshift(...own);
 let prov=store.get('prov','google');if(!P[prov])prov='google';let voices=P[prov].v;
 const ST=[['Adi','Read naturally and clearly.'],['Həyəcanlı reklam','Energetic, excited radio advertisement voice, upbeat and persuasive.'],['Şən','Cheerful and smiling.'],['Sakit','Calm, soft and slow.'],['Ciddi','Serious, confident news presenter.'],['Mehriban','Warm and friendly, like talking to a friend.'],['Nağıl','Expressive storyteller.'],['Sürətli','Fast-paced and lively.']];
 const EMO=[['Emosiyasız','Emotion level: none, flat and neutral delivery.'],['Az','Emotion level: subtle and restrained.'],['Orta',''],['Güclü','Emotion level: strong, clearly expressive with wide pitch variation.'],['Çox güclü','Emotion level: extreme, very intense and dramatic, maximum expressiveness.']];
@@ -110,7 +123,7 @@ function draw(){
 }
 const key=()=>store.get(prov==='google'?'key':'key-'+prov,''),setKey=k=>store.set(prov==='google'?'key':'key-'+prov,k);
 const region=()=>store.get('region','').toLowerCase().replace(/[^a-z0-9]/g,'');
-function setup(){const c=P[prov];$('kt').textContent=c.n+' açarı';$('key').value=key();$('region').value=region();$('region').hidden=prov!=='azure';$('pinfo').textContent=c.info;$('mh').hidden=$('model').hidden=prov!=='google';
+function setup(){const c=P[prov];$('kt').textContent=c.n+' açarı';$('key').value=key();$('region').value=region();$('region').hidden=prov!=='azure';$('pinfo').textContent=c.info;$('mine').hidden=$('mh').hidden=$('model').hidden=prov!=='google';
  const a=document.createElement('a');a.href=c.link;a.target='_blank';a.rel='noopener';a.textContent=c.link.slice(8);
  $('ks').replaceChildren(...[...c.steps.split('|'),'Bura yapışdırın.'].map((t,i)=>{const l=document.createElement('li');if(!i)l.append(a,' ');l.append(t);return l}));
  $('prov').replaceChildren(...Object.keys(P).map(k=>btn(P[k].n,k===prov,()=>{prov=k;store.set('prov',k);voices=P[k].v;voice=store.get('voice-'+k,P[k].def);say('');setup();$('keybox').hidden=!!key();draw()})))}
@@ -184,6 +197,32 @@ $('more').onclick=async()=>{if(!key()){$('keybox').hidden=false;$('keybox').scro
  await load[who](v=>{if(!v.id||have.has(v.id)||base.has(String(v.name||'').toLowerCase()))return;have.set(v.id,{...v,name:String(v.name||v.id),g:String(v.g||'neutral').toLowerCase(),d:v.d.filter(Boolean).join(', ').slice(0,70)})});
  const add=have.size-P[who].v.length;P[who].v=[...have.values()];if(who===prov){voices=P[who].v;if(!voice&&voices[0])voice=voices[0].id}say(add+' yeni səs əlavə olundu.')}catch(e){say(e instanceof TypeError?'Bağlantı alınmadı. İnterneti yoxlayın, Microsoft seçmisinizsə regiona da baxın.':e.message)}
  $('more').disabled=false;$('more').textContent='Daha çox səs yüklə';draw()};
+// own voice: two recordings -> 24 kHz mono WAV -> Google voice replication
+const CT={tr:"Bu sesin sahibi benim ve Google'ın bu sesi kullanarak sentetik bir ses modeli oluşturmasına izin veriyorum.",ru:'Я являюсь владельцем этого голоса и даю согласие Google на использование этого голоса для создания модели синтетического голоса.',en:'I am the owner of this voice and I consent to Google using this voice to create a synthetic voice model.'};
+const clip=[null,null],mm=t=>$('mmsg').textContent=t;let rec=null;
+async function toWav(blob){const C=new(self.AudioContext||self.webkitAudioContext)();try{const d=await C.decodeAudioData(await blob.arrayBuffer()),o=new OfflineAudioContext(1,Math.ceil(d.duration*24000),24000),q=o.createBufferSource();q.buffer=d;q.connect(o.destination);q.start();
+ const f=(await o.startRendering()).getChannelData(0),a=Int16Array.from(f,x=>Math.max(-1,Math.min(1,x))*32767);return{b:wav({a,sr:24000}),sec:d.duration}}finally{C.close()}}
+async function take(i,blob){try{const w=await toWav(blob);clip[i]=null;$('a'+i).hidden=false;$('a'+i).src=URL.createObjectURL(w.b);
+ if(i===0&&(w.sec<10||w.sec>30))return mm('Nümunə '+Math.round(w.sec)+' saniyədir, 10–30 saniyə olmalıdır. Yenidən yazın.');clip[i]=w;mm((i?'Razılıq':'Nümunə')+' hazırdır: '+Math.round(w.sec)+' saniyə.')}catch{mm('Bu səs faylı oxunmadı, başqasını seçin.')}}
+function stopRec(){rec?.m.state==='recording'&&rec.m.stop()}
+for(const i of[0,1]){const b=btn('Yazmağa başla',false,async()=>{if(rec)return rec.i===i?stopRec():undefined;
+  try{const st=await navigator.mediaDevices.getUserMedia({audio:true}),m=new MediaRecorder(st),c=[];let t=0;const tick=setInterval(()=>{b.textContent='Dayandır ('+(++t)+' s)';if(t>=29)stopRec()},1000);rec={m,i};m.ondataavailable=e=>c.push(e.data);
+   m.onstop=()=>{clearInterval(tick);st.getTracks().forEach(x=>x.stop());rec=null;b.textContent='Yenidən yaz';take(i,new Blob(c,{type:m.mimeType}))};m.start();b.textContent='Dayandır (0 s)'}
+  catch{rec=null;mm('Mikrofona icazə verilmədi. Telefonun parametrlərindən icazə verin və ya hazır fayl seçin.')}});
+ const f=document.createElement('input');f.type='file';f.accept='audio/*';f.hidden=true;f.id='f'+i;f.onchange=()=>f.files[0]&&take(i,f.files[0]);
+ $('r'+i).append(b,btn('Fayl seç',false,()=>f.click()),f)}
+$('clang').onchange=()=>$('ctext').textContent='Bunu sözbəsöz oxuyun: “'+CT[$('clang').value]+'”';$('clang').onchange();
+$('mk').onclick=async()=>{if(!key()){$('keybox').hidden=false;$('keybox').scrollIntoView();return}if(!clip[0]||!clip[1])return mm('Əvvəl hər iki yazını hazırlayın.');
+ $('mk').disabled=true;mm('Səsiniz hazırlanır…');
+ try{const[a,c]=await Promise.all(clip.map(x=>toB64(x.b))),name='Mənim səsim'+(own.length?' '+(own.length+1):''),A=d=>({mime_type:'audio/wav',data:d});
+  const r=await fetch(API+'voices',{method:'POST',headers:{'x-goog-api-key':key(),'content-type':'application/json'},body:JSON.stringify({store:true,voice:{model:'gemini-3.8-flash-tts',type:'replicated',display_name:name,replicated:{source_audio:A(a),consent_audio:A(c)}}})}),j=await r.json().catch(()=>({}));
+  if(!r.ok){const m=String(j.error?.message||r.status);throw Error(r.status===403||r.status===429||/billing|paid|tier/i.test(m)?'Google icazə vermədi. Bu imkan yalnız ödənişli hesabda işləyir. Google cavabı: '+m:'Alınmadı. Cümləni sözbəsöz, eyni mikrofonla yenidən oxuyun. Google cavabı: '+m)}
+  if(!j.id)throw Error('Google səs nömrəsi qaytarmadı, yenidən yoxlayın.');
+  const v={id:j.id,name,g:'neutral',d:'öz səsiniz'};own.unshift(v);store.set('own',JSON.stringify(own));P.google.v.unshift(v);voices=P[prov].v;voice=v.id;store.set('voice-google',voice);sex='all';$('find').value='';draw();$('list').scrollTop=0;mm('Hazırdır! “'+name+'” seçildi, mətni yazıb səsi yaradın.')}
+ catch(e){mm(e instanceof TypeError?'Bağlantı alınmadı, interneti yoxlayın.':e.message)}$('mk').disabled=false};
+$('rmv').onclick=async()=>{const v=own.find(x=>x.id===voice);if(!v)return mm('Əvvəl siyahıdan öz səsinizi seçin.');
+ try{const r=await fetch(API+'voices/'+encodeURIComponent(v.id),{method:'DELETE',headers:{'x-goog-api-key':key()}});if(!r.ok&&r.status!==404)throw Error('Silinmədi ('+r.status+'), sonra yenidən yoxlayın.');
+  own=own.filter(x=>x!==v);store.set('own',JSON.stringify(own));P.google.v=P.google.v.filter(x=>x.id!==v.id);voices=P[prov].v;voice=P.google.def;store.set('voice-google',voice);draw();mm('Səsiniz silindi.')}catch(e){mm(e instanceof TypeError?'Bağlantı alınmadı.':e.message)}};
 $('gear').onclick=()=>{$('keybox').hidden=!$('keybox').hidden;setup();if(!$('keybox').hidden)scrollTo(0,0)};
 $('savekey').onclick=()=>{setKey($('key').value.trim());store.set('region',$('region').value.trim());$('keybox').hidden=!!key();say(key()?'Açar yadda saxlandı.':'Açar boşdur.')};
 $('delkey').onclick=()=>{setKey('');$('key').value='';say('Açar silindi.')};
